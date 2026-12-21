@@ -1,6 +1,7 @@
 import { Express, Request, Response } from 'express';
 import crypto from 'node:crypto';
 import { Config } from '../config.js';
+import type { ReadScopePolicy } from '../vault/fileManager.js';
 
 export type AccessRole = 'admin' | 'readonly';
 
@@ -42,13 +43,34 @@ export function safeCompareTokens(a?: string, b?: string): boolean {
 export function resolveTokenRole(
   providedToken: string | undefined,
   config: Config
-): { role: AccessRole; token: string } | null {
+): { role: AccessRole; token: string; scope?: ReadScopePolicy } | null {
   if (!providedToken) return null;
   if (config.authToken && safeCompareTokens(providedToken, config.authToken)) {
-    return { role: 'admin', token: config.authToken };
+    return { role: 'admin', token: config.authToken, scope: undefined };
   }
-  if (config.readOnlyToken && safeCompareTokens(providedToken, config.readOnlyToken)) {
-    return { role: 'readonly', token: config.readOnlyToken };
+
+  const roEntries =
+    Array.isArray(config.readOnlyTokens) && config.readOnlyTokens.length > 0
+      ? config.readOnlyTokens
+      : config.readOnlyToken
+        ? [
+            {
+              token: config.readOnlyToken,
+              scope:
+                config.readOnlyFolders || config.readOnlyTags
+                  ? {
+                      allowedFolders: config.readOnlyFolders,
+                      allowedTags: config.readOnlyTags,
+                    }
+                  : undefined,
+            },
+          ]
+        : [];
+
+  for (const entry of roEntries) {
+    if (entry && entry.token && safeCompareTokens(providedToken, entry.token)) {
+      return { role: 'readonly', token: entry.token, scope: entry.scope };
+    }
   }
   return null;
 }
@@ -96,15 +118,18 @@ export function registerOAuthRoutes(app: Express, config: Config) {
   // ===========================================================================
   // RFC 9728: OAuth 2.0 Protected Resource Metadata
   // ===========================================================================
-  app.get('/.well-known/oauth-protected-resource', (req: Request, res: Response) => {
+  const handleProtectedResourceMetadata = (req: Request, res: Response) => {
     const baseUrl = getBaseUrl(req);
     res.json({
-      resource: baseUrl,
+      resource: `${baseUrl}/mcp`,
       authorization_servers: [baseUrl],
       bearer_methods_supported: ['header'],
       scopes_supported: ['notes:read', 'notes:write'],
     });
-  });
+  };
+
+  app.get('/.well-known/oauth-protected-resource', handleProtectedResourceMetadata);
+  app.get('/.well-known/oauth-protected-resource/mcp', handleProtectedResourceMetadata);
 
   // ===========================================================================
   // RFC 8414: OAuth 2.0 Authorization Server Metadata
@@ -402,7 +427,11 @@ export function registerOAuthRoutes(app: Express, config: Config) {
     const state = req.query.state ? String(req.query.state) : '';
     const scope = req.query.scope ? String(req.query.scope) : 'notes:read notes:write';
 
-    const authRequired = Boolean(config.authToken || config.readOnlyToken);
+    const authRequired = Boolean(
+      config.authToken ||
+        config.readOnlyToken ||
+        (Array.isArray(config.readOnlyTokens) && config.readOnlyTokens.length > 0)
+    );
 
     const clientDisplay = clientId.startsWith('http')
       ? 'Claude.ai'
@@ -450,7 +479,11 @@ export function registerOAuthRoutes(app: Express, config: Config) {
       return;
     }
 
-    const authRequired = Boolean(config.authToken || config.readOnlyToken);
+    const authRequired = Boolean(
+      config.authToken ||
+        config.readOnlyToken ||
+        (Array.isArray(config.readOnlyTokens) && config.readOnlyTokens.length > 0)
+    );
     let role: AccessRole = 'admin';
     let grantedToken = config.authToken || '';
     let grantedScope = scope || 'notes:read notes:write';

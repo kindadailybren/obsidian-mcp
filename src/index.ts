@@ -40,7 +40,12 @@ async function main() {
     console.log('========================================================');
     console.log(`📂 Vault Path:    ${config.vaultPath}`);
     console.log(`🔒 Admin Token:   ${config.authToken ? 'Active (Protected)' : 'Disabled (Open)'}`);
-    console.log(`👁️  Read-Only:     ${config.readOnlyToken ? 'Active' : 'Not configured'}`);
+    const roCount = Array.isArray(config.readOnlyTokens)
+      ? config.readOnlyTokens.length
+      : config.readOnlyToken
+        ? 1
+        : 0;
+    console.log(`👁️  Read-Only:     ${roCount > 0 ? `Active (${roCount} token${roCount === 1 ? '' : 's'})` : 'Not configured'}`);
     console.log(`📅 Daily Notes:   ${config.dailyNotesFolder}`);
     console.log(`🗑️  Trash Backup:  ${config.trashFolder}`);
     console.log('--------------------------------------------------------');

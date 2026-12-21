@@ -76,7 +76,7 @@ describe('HTTP & Authentication Transport', () => {
     const res = await fetch(`${baseUrl}/`);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('Obsidian Vault Reader');
+    expect(html).toContain('<title>BrenBrain</title>');
   });
 
   it('rejects protected endpoints when auth token is missing', async () => {
@@ -249,7 +249,19 @@ describe('HTTP & Authentication Transport', () => {
     const resourceRes = await fetch(`${baseUrl}/.well-known/oauth-protected-resource`);
     expect(resourceRes.status).toBe(200);
     const resource = (await resourceRes.json()) as any;
+    expect(resource.resource).toBe(`${baseUrl}/mcp`);
     expect(resource.bearer_methods_supported).toContain('header');
+
+    const mcpResourceRes = await fetch(`${baseUrl}/.well-known/oauth-protected-resource/mcp`);
+    expect(mcpResourceRes.status).toBe(200);
+    const mcpResource = (await mcpResourceRes.json()) as any;
+    expect(mcpResource.resource).toBe(`${baseUrl}/mcp`);
+
+    const unauthRes = await fetch(`${baseUrl}/api/notes`);
+    expect(unauthRes.status).toBe(401);
+    expect(unauthRes.headers.get('www-authenticate')).toContain(
+      '/.well-known/oauth-protected-resource/mcp'
+    );
   });
 
   it('requires valid token on OAuth consent POST and blocks unauthenticated auto=true', async () => {
@@ -356,5 +368,104 @@ describe('HTTP & Authentication Transport', () => {
       }),
     });
     expect(goodRefreshRes.status).toBe(200);
+  });
+
+  it('supports multiple scoped read-only tokens and isolates MCP sessions across tokens', async () => {
+    const multiDir = await fs.mkdtemp(path.join(os.tmpdir(), 'obsidian-multi-ro-'));
+    const fm = new FileManager(multiDir, '.trash');
+    const si = new SearchIndex(fm);
+    const vg = new VaultGraph(fm);
+    const dn = new DailyNotesManager(fm);
+
+    await fm.createNote('DevOps/SAA.md', '# SAA Study Guide');
+    await fm.createNote('School/Notes.md', '# School Notes');
+    await si.initialize(false);
+
+    const multiConfig: Config = {
+      vaultPath: multiDir,
+      port: 0,
+      host: '127.0.0.1',
+      authToken: testAuthToken,
+      readOnlyTokens: [
+        { token: 'token-school', scope: { allowedFolders: ['School'] } },
+        { token: 'token-devops', scope: { allowedFolders: ['DevOps'] } },
+      ],
+      dailyNotesFolder: 'Daily Notes',
+      dailyNotesFormat: 'YYYY-MM-DD',
+      trashFolder: '.trash',
+      transportMode: 'http',
+    };
+
+    const app = createHttpServer(multiConfig, {
+      fileManager: fm,
+      searchIndex: si,
+      vaultGraph: vg,
+      dailyNotesManager: dn,
+    });
+
+    let multiServer!: Server;
+    let multiUrl = '';
+    await new Promise<void>((resolve) => {
+      multiServer = app.listen(0, '127.0.0.1', () => {
+        const addr = multiServer.address() as any;
+        multiUrl = `http://127.0.0.1:${addr.port}`;
+        resolve();
+      });
+    });
+
+    try {
+      // token-devops sees only DevOps
+      const devopsNotes = await fetch(`${multiUrl}/api/notes`, {
+        headers: { Authorization: 'Bearer token-devops' },
+      });
+      expect(devopsNotes.status).toBe(200);
+      const devopsData = (await devopsNotes.json()) as any;
+      expect(devopsData.count).toBe(1);
+      expect(devopsData.notes[0].path).toBe('DevOps/SAA.md');
+
+      // token-devops cannot read School
+      const forbiddenSchool = await fetch(`${multiUrl}/api/note?path=School/Notes.md`, {
+        headers: { Authorization: 'Bearer token-devops' },
+      });
+      expect(forbiddenSchool.status).toBe(403);
+
+      // token-school cannot reuse token-devops MCP session
+      const initRes = await fetch(`${multiUrl}/mcp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: 'Bearer token-devops',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'initialize',
+          params: {
+            protocolVersion: '2025-03-26',
+            capabilities: {},
+            clientInfo: { name: 'test', version: '1.0' },
+          },
+        }),
+      });
+      expect(initRes.status).toBe(200);
+      const sid = initRes.headers.get('mcp-session-id')!;
+      expect(sid).toBeTruthy();
+
+      const crossRes = await fetch(`${multiUrl}/mcp`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json, text/event-stream',
+          Authorization: 'Bearer token-school',
+          'mcp-session-id': sid,
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} }),
+      });
+      expect(crossRes.status).toBe(403);
+    } finally {
+      await new Promise<void>((resolve) => multiServer.close(() => resolve()));
+      await fs.rm(multiDir, { recursive: true, force: true });
+    }
   });
 });

@@ -13,10 +13,13 @@ import { ReadScopePolicy } from '../vault/fileManager.js';
 
 export function createHttpServer(config: Config, deps: ServerDependencies) {
   const app = express();
-  const sseTransports = new Map<string, { transport: SSEServerTransport; role: AccessRole }>();
+  const sseTransports = new Map<
+    string,
+    { transport: SSEServerTransport; role: AccessRole; token: string }
+  >();
   const streamableTransports = new Map<
     string,
-    { transport: StreamableHTTPServerTransport; role: AccessRole }
+    { transport: StreamableHTTPServerTransport; role: AccessRole; token: string }
   >();
 
   app.use(cors());
@@ -31,21 +34,17 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
     return candidate2;
   };
 
-  const getReadOnlyScope = (): ReadScopePolicy | undefined => {
-    if (config.readOnlyFolders || config.readOnlyTags) {
-      return {
-        allowedFolders: config.readOnlyFolders,
-        allowedTags: config.readOnlyTags,
-      };
-    }
-    return undefined;
-  };
+  const hasReadOnlyTokens = (): boolean =>
+    Boolean(
+      config.readOnlyToken ||
+        (Array.isArray(config.readOnlyTokens) && config.readOnlyTokens.length > 0)
+    );
 
-  const getMcpOptionsForRole = (role: AccessRole): McpServerOptions => {
+  const getMcpOptionsForRole = (role: AccessRole, scope?: ReadScopePolicy): McpServerOptions => {
     if (role === 'readonly') {
       return {
         readOnly: true,
-        scope: getReadOnlyScope(),
+        scope,
       };
     }
     return { readOnly: false };
@@ -68,9 +67,11 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
       return next();
     }
 
-    const authRequired = Boolean(config.authToken || config.readOnlyToken);
+    const authRequired = Boolean(config.authToken || hasReadOnlyTokens());
     if (!authRequired) {
       res.locals.authRole = 'admin' as AccessRole;
+      res.locals.authToken = '';
+      res.locals.readScope = undefined;
       return next(); // Auth disabled if no tokens set
     }
 
@@ -91,7 +92,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
       const baseUrl = host.includes('notes.breindel.me') ? 'https://notes.breindel.me' : `${proto}://${host}`;
       res.setHeader(
         'WWW-Authenticate',
-        `Bearer resource_metadata="${baseUrl}/.well-known/oauth-protected-resource"`
+        `Bearer resource_metadata="${baseUrl}/.well-known/oauth-protected-resource/mcp"`
       );
       res.status(401).json({
         error: 'Unauthorized',
@@ -101,7 +102,8 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
     }
 
     res.locals.authRole = resolved.role;
-    res.locals.readScope = resolved.role === 'readonly' ? getReadOnlyScope() : undefined;
+    res.locals.authToken = resolved.token;
+    res.locals.readScope = resolved.role === 'readonly' ? resolved.scope : undefined;
     next();
   };
 
@@ -115,8 +117,8 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
       server: 'mcp-obsidian',
       version: '1.0.0',
       hasNotes: notes.length > 0,
-      authEnabled: Boolean(config.authToken || config.readOnlyToken),
-      readOnlyEnabled: Boolean(config.readOnlyToken),
+      authEnabled: Boolean(config.authToken || hasReadOnlyTokens()),
+      readOnlyEnabled: hasReadOnlyTokens(),
       endpoints: {
         mcp: '/mcp',
         sse: '/sse',
@@ -236,6 +238,8 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
     req.headers.accept = normalizedAccept;
 
     const role: AccessRole = res.locals.authRole || 'admin';
+    const token: string = res.locals.authToken || '';
+    const readScope = res.locals.readScope as ReadScopePolicy | undefined;
     const rawSessionId = req.headers['mcp-session-id'];
     const sessionId = typeof rawSessionId === 'string' ? rawSessionId : undefined;
 
@@ -243,11 +247,11 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
 
     if (sessionId && streamableTransports.has(sessionId)) {
       const entry = streamableTransports.get(sessionId)!;
-      // Prevent privilege escalation across tokens sharing a session ID
-      if (entry.role !== role) {
+      // Prevent privilege or scope escalation across tokens sharing a session ID
+      if (entry.role !== role || (entry.token && entry.token !== token)) {
         res.status(403).json({
           jsonrpc: '2.0',
-          error: { code: -32001, message: 'Token role does not match active session role' },
+          error: { code: -32001, message: 'Token role or scope does not match active session' },
           id: null,
         });
         return;
@@ -258,7 +262,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
       transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: () => randomUUID(),
         onsessioninitialized: (newSid) => {
-          streamableTransports.set(newSid, { transport: transport!, role });
+          streamableTransports.set(newSid, { transport: transport!, role, token });
         },
       });
 
@@ -269,7 +273,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
         }
       };
 
-      const mcpServer = createObsidianMcpServer(deps, getMcpOptionsForRole(role));
+      const mcpServer = createObsidianMcpServer(deps, getMcpOptionsForRole(role, readScope));
       await mcpServer.connect(transport);
     } else if (sessionId) {
       // Session ID was passed but does not exist or expired
@@ -284,7 +288,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
       const statelessTransport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
       });
-      const mcpServer = createObsidianMcpServer(deps, getMcpOptionsForRole(role));
+      const mcpServer = createObsidianMcpServer(deps, getMcpOptionsForRole(role, readScope));
       await mcpServer.connect(statelessTransport);
       await statelessTransport.handleRequest(req, res, req.body);
       res.on('close', () => {
@@ -319,11 +323,13 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
   // ===========================================================================
   app.get('/sse', async (req: Request, res: Response) => {
     const role: AccessRole = res.locals.authRole || 'admin';
+    const token: string = res.locals.authToken || '';
+    const readScope = res.locals.readScope as ReadScopePolicy | undefined;
     const transport = new SSEServerTransport('/messages', res);
     const sessionId = transport.sessionId;
-    sseTransports.set(sessionId, { transport, role });
+    sseTransports.set(sessionId, { transport, role, token });
 
-    const mcpServer = createObsidianMcpServer(deps, getMcpOptionsForRole(role));
+    const mcpServer = createObsidianMcpServer(deps, getMcpOptionsForRole(role, readScope));
 
     transport.onclose = () => {
       sseTransports.delete(sessionId);
@@ -350,8 +356,9 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
     }
 
     const role: AccessRole = res.locals.authRole || 'admin';
-    if (entry.role !== role) {
-      res.status(403).send('Token role mismatch for session');
+    const token: string = res.locals.authToken || '';
+    if (entry.role !== role || (entry.token && entry.token !== token)) {
+      res.status(403).send('Token role or scope mismatch for session');
       return;
     }
 

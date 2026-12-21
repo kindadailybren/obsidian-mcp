@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Obsidian Vault Reader</title>
+  <title>BrenBrain</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='2' y='2' width='60' height='60' rx='14' fill='%23000000' stroke='%23333333' stroke-width='2'/%3E%3Cpolygon points='38,10 20,21 34,29' fill='%23ffffff'/%3E%3Cpolygon points='38,10 46,24 34,29' fill='%23d4d4d4'/%3E%3Cpolygon points='20,21 16,39 31,43 34,29' fill='%23999999'/%3E%3Cpolygon points='46,24 48,41 36,54 31,43 34,29' fill='%23e5e5e5'/%3E%3Cpolygon points='16,39 36,54 31,43' fill='%23525252'/%3E%3C/svg%3E">
   <!-- Marked for Markdown, DOMPurify for XSS sanitization, Highlight.js for code, KaTeX for math -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
@@ -13,29 +13,93 @@
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
   <style>
-    :root {
-      --bg-primary: #1e1e24;
-      --bg-sidebar: #16161a;
-      --bg-hover: #26262e;
-      --bg-active: #31313c;
-      --accent: #8b5cf6;
-      --accent-hover: #7c3aed;
-      --text-main: #e2e8f0;
-      --text-muted: #94a3b8;
-      --border: #2d3748;
-      --card-bg: #1a1a21;
+    :root,
+    [data-theme="dark"] {
+      --bg-primary: #000000;
+      --bg-sidebar: #080808;
+      --bg-elevated: #111111;
+      --bg-hover: #181818;
+      --bg-active: #ffffff;
+      --text-on-active: #000000;
+      --text-main: #ffffff;
+      --text-body: #d8d8d8;
+      --text-muted: #7a7a7a;
+      --text-subtle: #4f4f4f;
+      --border: #202020;
+      --border-strong: #383838;
+      --accent: #ffffff;
+      --accent-fg: #000000;
+      --code-bg: #0c0c0c;
+      --inline-code-bg: #171717;
+      --quote-bg: #0b0b0b;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+      --overlay: rgba(0, 0, 0, 0.78);
+      --scrollbar-thumb: #262626;
+      --scrollbar-hover: #444444;
+      color-scheme: dark;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    [data-theme="light"] {
+      --bg-primary: #ffffff;
+      --bg-sidebar: #fafafa;
+      --bg-elevated: #f3f3f3;
+      --bg-hover: #ececec;
+      --bg-active: #000000;
+      --text-on-active: #ffffff;
+      --text-main: #000000;
+      --text-body: #1f1f1f;
+      --text-muted: #666666;
+      --text-subtle: #999999;
+      --border: #e5e5e5;
+      --border-strong: #c4c4c4;
+      --accent: #000000;
+      --accent-fg: #ffffff;
+      --code-bg: #f6f6f6;
+      --inline-code-bg: #eeeeee;
+      --quote-bg: #f8f8f8;
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.14);
+      --overlay: rgba(0, 0, 0, 0.45);
+      --scrollbar-thumb: #d4d4d4;
+      --scrollbar-hover: #a3a3a3;
+      color-scheme: light;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background-color: var(--bg-primary);
-      color: var(--text-main);
+      color: var(--text-body);
       display: flex;
       height: 100vh;
       height: 100dvh;
       overflow: hidden;
       -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Subtle monochrome scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--scrollbar-thumb);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--scrollbar-hover);
     }
 
     /* Mobile Overlay */
@@ -45,107 +109,407 @@
 
     /* Sidebar */
     #sidebar {
-      width: 320px;
-      min-width: 280px;
+      width: 300px;
+      min-width: 260px;
+      max-width: 360px;
       background-color: var(--bg-sidebar);
       border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       height: 100%;
+      flex-shrink: 0;
+      transition: margin-left 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+    }
+
+    #sidebar.desktop-collapsed {
+      margin-left: -300px;
+      opacity: 0;
+      pointer-events: none;
     }
 
     .sidebar-header {
-      padding: 16px;
+      padding: 14px 16px;
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      min-height: 54px;
+    }
+
+    .sidebar-brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      border: 1px solid var(--border-strong);
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-main);
+      flex-shrink: 0;
     }
 
     .sidebar-title {
-      font-weight: 700;
-      font-size: 1.05rem;
-      color: #fff;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .search-box {
-      padding: 12px 16px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .search-input {
-      width: 100%;
-      padding: 8px 12px;
-      border-radius: 6px;
-      background: #23232c;
-      border: 1px solid var(--border);
+      font-weight: 650;
+      font-size: 0.92rem;
+      letter-spacing: -0.015em;
       color: var(--text-main);
-      font-size: 0.9rem;
-      outline: none;
-    }
-    .search-input:focus { border-color: var(--accent); }
-
-    .note-list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 8px;
-    }
-
-    .folder-group {
-      margin-bottom: 12px;
-    }
-
-    .folder-title {
-      font-size: 0.75rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-      padding: 6px 10px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .note-item {
-      padding: 8px 12px;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 0.88rem;
-      color: var(--text-main);
-      transition: background 0.15s ease;
-      margin-bottom: 2px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .note-item:hover { background: var(--bg-hover); }
-    .note-item.active { background: var(--bg-active); color: #fff; font-weight: 600; border-left: 3px solid var(--accent); }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .role-badge {
+      display: none;
+      font-size: 0.65rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      background: transparent;
+      line-height: 1.3;
+    }
+
+    .role-badge.admin {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
+
+    /* Search & Tree Toolbar */
+    .sidebar-controls {
+      padding: 10px 12px 8px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .search-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      color: var(--text-muted);
+      pointer-events: none;
+      display: inline-flex;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 7px 28px 7px 31px;
+      border-radius: 6px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      font-size: 0.84rem;
+      outline: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      background: var(--bg-primary);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 6px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.78rem;
+      line-height: 1;
+    }
+
+    .search-clear.visible {
+      display: inline-flex;
+    }
+
+    .search-clear:hover {
+      color: var(--text-main);
+      background: var(--bg-hover);
+    }
+
+    .tree-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+      gap: 8px;
+    }
+
+    .tree-summary {
+      font-size: 0.72rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-muted);
+      letter-spacing: 0.01em;
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 3px 7px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 0.72rem;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-hover);
+      color: var(--text-main);
+      border-color: var(--border);
+    }
+
+    /* Collapsible Folder Tree */
+    .note-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 8px 16px 8px;
+      user-select: none;
+    }
+
+    .tree-folder {
+      margin-bottom: 1px;
+    }
+
+    .folder-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: var(--text-body);
+      font-size: 0.83rem;
+      font-weight: 550;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+      min-height: 30px;
+    }
+
+    .folder-row:hover {
+      background: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .folder-row:focus-visible {
+      outline: 1px solid var(--accent);
+      outline-offset: -1px;
+    }
+
+    .folder-chevron {
+      width: 14px;
+      height: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+      transition: transform 0.16s ease, color 0.12s ease;
+    }
+
+    .tree-folder.expanded > .folder-row .folder-chevron {
+      transform: rotate(90deg);
+      color: var(--text-main);
+    }
+
+    .folder-icon {
+      width: 14px;
+      height: 14px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .tree-folder.expanded > .folder-row .folder-icon {
+      color: var(--text-main);
+    }
+
+    .folder-name {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .folder-active-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+      display: none;
+    }
+
+    .tree-folder.has-active:not(.expanded) > .folder-row .folder-active-dot {
+      display: inline-block;
+    }
+
+    .folder-count {
+      font-size: 0.69rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-subtle);
+      flex-shrink: 0;
+      padding-left: 4px;
+    }
+
+    .folder-row:hover .folder-count {
+      color: var(--text-muted);
+    }
+
+    .folder-children {
+      display: none;
+      margin-left: 14px;
+      padding-left: 8px;
+      border-left: 1px solid var(--border);
+      margin-top: 1px;
+      margin-bottom: 4px;
+    }
+
+    .tree-folder.expanded > .folder-children {
+      display: block;
+    }
+
+    .note-item {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 0.825rem;
+      color: var(--text-body);
+      text-align: left;
+      transition: background 0.12s ease, color 0.12s ease;
+      margin-bottom: 1px;
+      min-height: 29px;
+    }
+
+    .note-item:hover {
+      background: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .note-item:focus-visible {
+      outline: 1px solid var(--accent);
+      outline-offset: -1px;
+    }
+
+    .note-item-icon {
+      width: 13px;
+      height: 13px;
+      color: var(--text-subtle);
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .note-item:hover .note-item-icon {
+      color: var(--text-muted);
+    }
+
+    .note-item-label {
+      flex: 1;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .note-item.active {
+      background: var(--bg-active);
+      color: var(--text-on-active);
+      font-weight: 600;
+    }
+
+    .note-item.active .note-item-icon {
+      color: var(--text-on-active);
+    }
+
+    .root-notes-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 8px 6px;
+    }
 
     .sidebar-footer {
-      padding: 12px 16px;
+      padding: 10px 14px;
       border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.8rem;
+      font-size: 0.74rem;
       color: var(--text-muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
 
+    /* Buttons */
     .btn-token {
       background: transparent;
-      border: 1px solid var(--border);
-      color: var(--text-muted);
+      border: 1px solid var(--border-strong);
+      color: var(--text-body);
       padding: 4px 8px;
-      border-radius: 4px;
+      border-radius: 5px;
       cursor: pointer;
-      font-size: 0.75rem;
+      font-size: 0.72rem;
+      font-weight: 500;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
     }
-    .btn-token:hover { background: var(--bg-hover); color: #fff; }
+
+    .btn-token:hover {
+      background: var(--accent);
+      color: var(--accent-fg);
+      border-color: var(--accent);
+    }
 
     .mobile-only {
       display: none !important;
@@ -154,38 +518,42 @@
     .btn-icon {
       background: transparent;
       border: 1px solid var(--border);
-      color: var(--text-main);
-      padding: 6px;
+      color: var(--text-muted);
+      width: 28px;
+      height: 28px;
+      padding: 0;
       border-radius: 6px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       line-height: 1;
-      font-size: 0.9rem;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
       touch-action: manipulation;
+      flex-shrink: 0;
     }
+
     .btn-icon:hover {
       background: var(--bg-hover);
-      border-color: var(--accent);
-      color: #fff;
+      border-color: var(--border-strong);
+      color: var(--text-main);
     }
 
     .btn-browse {
       background: var(--accent);
-      color: #fff;
-      border: none;
+      color: var(--accent-fg);
+      border: 1px solid var(--accent);
       padding: 8px 16px;
       border-radius: 6px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       font-weight: 600;
       cursor: pointer;
       margin-top: 14px;
-      transition: background 0.15s ease;
+      transition: opacity 0.15s ease;
     }
+
     .btn-browse:hover {
-      background: var(--accent-hover);
+      opacity: 0.85;
     }
 
     /* Main Content */
@@ -196,6 +564,7 @@
       height: 100%;
       overflow: hidden;
       min-width: 0;
+      background: var(--bg-primary);
     }
 
     .top-bar {
@@ -206,6 +575,7 @@
       align-items: center;
       background: var(--bg-primary);
       gap: 12px;
+      min-height: 54px;
     }
 
     .top-bar-left {
@@ -221,38 +591,90 @@
       flex: 1;
     }
 
+    .note-breadcrumbs {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      font-size: 0.72rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-muted);
+      margin-bottom: 2px;
+    }
+
+    .note-breadcrumbs:empty {
+      display: none;
+    }
+
+    .breadcrumb-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font: inherit;
+      cursor: pointer;
+      padding: 0;
+      transition: color 0.12s ease;
+    }
+
+    .breadcrumb-btn:hover {
+      color: var(--text-main);
+      text-decoration: underline;
+    }
+
+    .breadcrumb-sep {
+      color: var(--text-subtle);
+      user-select: none;
+    }
+
     .note-header-info h1 {
-      font-size: 1.4rem;
-      color: #fff;
-      margin-bottom: 4px;
+      font-size: 1.25rem;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      color: var(--text-main);
       word-break: break-word;
+      line-height: 1.3;
     }
 
     .note-meta {
-      font-size: 0.8rem;
+      font-size: 0.76rem;
       color: var(--text-muted);
       display: flex;
-      gap: 12px;
+      gap: 8px;
       align-items: center;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .note-meta:empty {
+      display: none;
     }
 
     .tag-badge {
-      background: #2e2646;
-      color: #c4b5fd;
-      padding: 2px 8px;
-      border-radius: 12px;
-      font-size: 0.75rem;
+      background: transparent;
+      color: var(--text-body);
+      border: 1px solid var(--border-strong);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
       font-weight: 500;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    .meta-date {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.72rem;
+      color: var(--text-muted);
     }
 
     .content-container {
       flex: 1;
-      padding: 32px 48px;
+      padding: 36px 52px 64px 52px;
       overflow-y: auto;
-      max-width: 900px;
+      max-width: 860px;
       margin: 0 auto;
       width: 100%;
-      line-height: 1.7;
+      line-height: 1.75;
+      font-size: 0.96rem;
       word-break: break-word;
       overflow-wrap: break-word;
     }
@@ -261,6 +683,7 @@
       max-width: 100%;
       height: auto;
       border-radius: 6px;
+      border: 1px solid var(--border);
     }
 
     .katex-display {
@@ -270,132 +693,237 @@
       -webkit-overflow-scrolling: touch;
     }
 
-    /* Markdown Styling */
-    .content-container h1, .content-container h2, .content-container h3 {
-      color: #fff;
-      margin-top: 24px;
+    /* Markdown Typography (Monochrome Editorial) */
+    .content-container h1,
+    .content-container h2,
+    .content-container h3,
+    .content-container h4 {
+      color: var(--text-main);
+      margin-top: 28px;
       margin-bottom: 12px;
-      font-weight: 600;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+      line-height: 1.3;
     }
-    .content-container h1 { font-size: 1.8rem; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-    .content-container h2 { font-size: 1.35rem; }
-    .content-container h3 { font-size: 1.15rem; }
-    .content-container p { margin-bottom: 14px; }
-    .content-container ul, .content-container ol { margin-left: 24px; margin-bottom: 16px; }
+    .content-container h1:first-child,
+    .content-container h2:first-child {
+      margin-top: 0;
+    }
+    .content-container h1 {
+      font-size: 1.75rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .content-container h2 {
+      font-size: 1.32rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 6px;
+    }
+    .content-container h3 { font-size: 1.1rem; }
+    .content-container h4 { font-size: 0.98rem; color: var(--text-body); }
+    .content-container p { margin-bottom: 15px; }
+    .content-container strong { color: var(--text-main); font-weight: 650; }
+    .content-container ul, .content-container ol { margin-left: 22px; margin-bottom: 16px; }
     .content-container li { margin-bottom: 6px; }
+    .content-container li::marker { color: var(--text-muted); }
+
+    .content-container a {
+      color: var(--text-main);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: var(--border-strong);
+      transition: text-decoration-color 0.15s ease, opacity 0.15s ease;
+    }
+    .content-container a:hover {
+      text-decoration-color: var(--text-main);
+    }
+
     .content-container pre {
-      background: #121217;
-      padding: 14px;
+      background: var(--code-bg);
+      padding: 16px;
       border-radius: 8px;
       overflow-x: auto;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
       border: 1px solid var(--border);
+      line-height: 1.55;
+      font-size: 0.86rem;
     }
+
     .content-container code {
-      background: #262633;
+      background: var(--inline-code-bg);
       padding: 2px 6px;
       border-radius: 4px;
-      font-size: 0.9em;
-      color: #f1f5f9;
+      font-size: 0.87em;
+      color: var(--text-main);
+      border: 1px solid var(--border);
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     }
-    .content-container pre code { background: transparent; padding: 0; }
+
+    .content-container pre code {
+      background: transparent;
+      border: none;
+      padding: 0;
+      font-size: 1em;
+      color: var(--text-body);
+    }
+
+    /* Monochrome Syntax Highlighting for Highlight.js */
+    .hljs { color: var(--text-body); background: transparent; }
+    .hljs-comment,
+    .hljs-quote { color: var(--text-muted); font-style: italic; }
+    .hljs-keyword,
+    .hljs-selector-tag,
+    .hljs-subst,
+    .hljs-section,
+    .hljs-title,
+    .hljs-name { color: var(--text-main); font-weight: 600; }
+    .hljs-string,
+    .hljs-doctag,
+    .hljs-regexp,
+    .hljs-template-variable,
+    .hljs-variable { color: var(--text-body); }
+    .hljs-number,
+    .hljs-literal,
+    .hljs-symbol,
+    .hljs-bullet,
+    .hljs-built_in,
+    .hljs-builtin-name,
+    .hljs-type,
+    .hljs-attr { color: var(--text-main); }
+    .hljs-meta { color: var(--text-muted); }
+    .hljs-addition { background: var(--bg-hover); color: var(--text-main); }
+    .hljs-deletion { color: var(--text-muted); text-decoration: line-through; }
+
     .content-container table {
       width: 100%;
       border-collapse: collapse;
       margin-bottom: 20px;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       display: block;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
     }
     .content-container th, .content-container td {
       border: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 9px 12px;
       text-align: left;
     }
-    .content-container th { background: #23232f; color: #fff; }
-    .content-container blockquote {
-      border-left: 4px solid var(--accent);
-      padding: 6px 16px;
-      margin-bottom: 16px;
-      background: #232033;
-      color: #cbd5e1;
-      border-radius: 0 4px 4px 0;
+    .content-container th {
+      background: var(--bg-elevated);
+      color: var(--text-main);
+      font-weight: 600;
     }
+
+    .content-container blockquote {
+      border-left: 2px solid var(--accent);
+      padding: 10px 16px;
+      margin-bottom: 18px;
+      background: var(--quote-bg);
+      color: var(--text-body);
+      border-radius: 0 6px 6px 0;
+    }
+    .content-container blockquote p:last-child {
+      margin-bottom: 0;
+    }
+
     .content-container hr {
       border: 0;
       border-top: 1px solid var(--border);
-      margin: 24px 0;
+      margin: 28px 0;
+    }
+
+    .content-container input[type="checkbox"] {
+      accent-color: var(--accent);
+      margin-right: 6px;
     }
 
     /* Wiki links */
     .wiki-link {
-      color: #a78bfa;
-      text-decoration: none;
+      color: var(--text-main);
+      text-decoration: none !important;
       cursor: pointer;
       font-weight: 500;
-      border-bottom: 1px dashed #a78bfa;
+      border-bottom: 1px dashed var(--border-strong);
+      transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
     }
     .wiki-link:hover {
-      color: #c4b5fd;
       border-bottom-style: solid;
+      border-bottom-color: var(--accent);
     }
 
     /* Auth Modal */
     #authModal {
       position: fixed;
-      top: 0; left: 0; right: 0; bottom: 0;
-      background: rgba(0, 0, 0, 0.85);
+      inset: 0;
+      background: var(--overlay);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
       justify-content: center;
       z-index: 1000;
       padding: 16px;
     }
+
     .modal-box {
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      padding: 32px;
-      border-radius: 12px;
-      width: 440px;
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border-strong);
+      padding: 28px;
+      border-radius: 10px;
+      width: 420px;
       max-width: 100%;
-      box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5);
+      box-shadow: var(--shadow);
     }
-    .modal-box h2 {
-      font-size: 1.3rem;
+
+    .modal-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.15rem;
+      font-weight: 650;
       margin-bottom: 8px;
-      color: #fff;
+      color: var(--text-main);
     }
+
     .modal-box p {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: var(--text-muted);
-      margin-bottom: 20px;
+      margin-bottom: 18px;
+      line-height: 1.5;
     }
+
     .modal-box input {
       width: 100%;
-      padding: 10px 14px;
-      background: #121217;
-      border: 1px solid var(--border);
-      color: #fff;
+      padding: 10px 12px;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
       border-radius: 6px;
-      font-size: 0.9rem;
-      margin-bottom: 16px;
+      font-size: 0.88rem;
+      margin-bottom: 14px;
       outline: none;
     }
-    .modal-box input:focus { border-color: var(--accent); }
+
+    .modal-box input:focus {
+      border-color: var(--accent);
+    }
+
     .modal-box button {
       width: 100%;
       padding: 10px;
       background: var(--accent);
-      color: #fff;
-      border: none;
+      color: var(--accent-fg);
+      border: 1px solid var(--accent);
       border-radius: 6px;
       font-weight: 600;
+      font-size: 0.88rem;
       cursor: pointer;
-      transition: background 0.15s ease;
+      transition: opacity 0.15s ease;
     }
-    .modal-box button:hover { background: var(--accent-hover); }
+
+    .modal-box button:hover {
+      opacity: 0.86;
+    }
 
     .empty-state {
       display: flex;
@@ -405,6 +933,14 @@
       height: 100%;
       color: var(--text-muted);
       text-align: center;
+      gap: 6px;
+      font-size: 0.9rem;
+    }
+
+    .empty-state-hint {
+      font-size: 0.76rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: var(--text-subtle);
     }
 
     /* Mobile Screen Adjustments */
@@ -413,20 +949,21 @@
         display: inline-flex !important;
       }
 
+      .desktop-only {
+        display: none !important;
+      }
+
       .sidebar-overlay {
         display: block;
         position: fixed;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        background: rgba(0, 0, 0, 0.65);
+        inset: 0;
+        background: var(--overlay);
         backdrop-filter: blur(3px);
         -webkit-backdrop-filter: blur(3px);
         z-index: 99;
         opacity: 0;
         pointer-events: none;
-        transition: opacity 0.25s ease;
+        transition: opacity 0.22s ease;
       }
       .sidebar-overlay.visible {
         opacity: 1;
@@ -439,15 +976,19 @@
         bottom: 0;
         left: 0;
         width: 300px;
-        max-width: 85vw;
+        max-width: 86vw;
         min-width: 0;
         height: 100%;
         height: 100dvh;
         z-index: 100;
+        margin-left: 0 !important;
+        opacity: 1 !important;
+        pointer-events: auto !important;
         transform: translateX(-100%);
-        transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
+        transition: transform 0.24s cubic-bezier(0.4, 0, 0.2, 1);
+        box-shadow: var(--shadow);
       }
+
       #sidebar.open {
         transform: translateX(0);
       }
@@ -462,29 +1003,23 @@
       }
 
       .note-header-info h1 {
-        font-size: 1.15rem;
-        line-height: 1.3;
-      }
-
-      .note-meta {
-        font-size: 0.75rem;
-        gap: 6px;
-        flex-wrap: wrap;
+        font-size: 1.1rem;
       }
 
       .content-container {
-        padding: 20px 16px 40px 16px;
+        padding: 22px 18px 48px 18px;
+        font-size: 0.94rem;
       }
-      .content-container h1 { font-size: 1.5rem; }
-      .content-container h2 { font-size: 1.25rem; }
-      .content-container h3 { font-size: 1.05rem; }
-      .content-container ul, .content-container ol { margin-left: 20px; }
-      .content-container pre { padding: 10px 12px; font-size: 0.85rem; }
+      .content-container h1 { font-size: 1.45rem; }
+      .content-container h2 { font-size: 1.2rem; }
+      .content-container h3 { font-size: 1.04rem; }
+      .content-container ul, .content-container ol { margin-left: 18px; }
+      .content-container pre { padding: 12px; font-size: 0.82rem; }
 
       .modal-box {
         width: 100%;
         max-width: 400px;
-        padding: 24px 18px;
+        padding: 22px 18px;
       }
     }
   </style>
@@ -495,25 +1030,67 @@
   <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar(false)"></div>
 
   <!-- Sidebar -->
-  <aside id="sidebar">
+  <aside id="sidebar" aria-label="Vault navigation">
     <div class="sidebar-header">
-      <div class="sidebar-title">
-        <span>📖</span> Obsidian Vault
+      <div class="sidebar-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <polygon points="38,10 20,21 34,29" fill="currentColor" fill-opacity="1"></polygon>
+            <polygon points="38,10 46,24 34,29" fill="currentColor" fill-opacity="0.78"></polygon>
+            <polygon points="20,21 16,39 31,43 34,29" fill="currentColor" fill-opacity="0.52"></polygon>
+            <polygon points="46,24 48,41 36,54 31,43 34,29" fill="currentColor" fill-opacity="0.88"></polygon>
+            <polygon points="16,39 36,54 31,43" fill="currentColor" fill-opacity="0.3"></polygon>
+          </svg>
+        </span>
+        <span class="sidebar-title">BrenBrain</span>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;">
-        <span id="roleBadge" style="display:none;font-size:0.7rem;padding:2px 6px;border-radius:4px;font-weight:600;"></span>
+      <div class="header-actions">
+        <span id="roleBadge" class="role-badge"></span>
+        <button id="themeToggleBtn" class="btn-icon" onclick="toggleTheme()" aria-label="Toggle black and white theme" title="Invert Black / White theme">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"></path>
+          </svg>
+        </button>
         <button class="btn-token" onclick="showAuthModal()">Token</button>
-        <button id="sidebarCloseBtn" class="btn-icon mobile-only" onclick="toggleSidebar(false)" aria-label="Close sidebar" title="Close sidebar">✕</button>
+        <button id="sidebarCloseBtn" class="btn-icon mobile-only" onclick="toggleSidebar(false)" aria-label="Close sidebar" title="Close sidebar">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
       </div>
     </div>
-    <div class="search-box">
-      <input type="text" id="searchInput" class="search-input" placeholder="Search notes..." autocomplete="off">
+
+    <div class="sidebar-controls">
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+        </span>
+        <input type="text" id="searchInput" class="search-input" placeholder="Search notes... (/)" autocomplete="off">
+        <button id="searchClearBtn" class="search-clear" onclick="clearSearch()" aria-label="Clear search" title="Clear search">✕</button>
+      </div>
+      <div class="tree-toolbar">
+        <span id="noteCount" class="tree-summary">0 notes</span>
+        <button id="toggleAllFoldersBtn" class="btn-ghost" onclick="toggleAllFolders()" title="Expand or collapse all folders">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="7 8 12 3 17 8"></polyline>
+            <polyline points="7 16 12 21 17 16"></polyline>
+          </svg>
+          <span id="toggleAllFoldersLabel">Expand all</span>
+        </button>
+      </div>
     </div>
-    <div id="noteList" class="note-list">
-      <!-- Notes injected via JS -->
-    </div>
+
+    <nav id="noteList" class="note-list" aria-label="Notes tree">
+      <!-- Folder tree injected via JS -->
+    </nav>
+
     <div class="sidebar-footer">
-      <span id="noteCount">0 notes</span>
+      <span id="folderCount">0 folders</span>
       <span>notes.breindel.me</span>
     </div>
   </aside>
@@ -523,13 +1100,20 @@
     <div class="top-bar">
       <div class="top-bar-left">
         <button id="menuToggleBtn" class="btn-icon mobile-only" onclick="toggleSidebar(true)" aria-label="Open sidebar" title="Open notes list">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <line x1="3" y1="12" x2="21" y2="12"></line>
             <line x1="3" y1="6" x2="21" y2="6"></line>
             <line x1="3" y1="18" x2="21" y2="18"></line>
           </svg>
         </button>
+        <button id="desktopSidebarToggleBtn" class="btn-icon desktop-only" onclick="toggleDesktopSidebar()" aria-label="Toggle sidebar" title="Toggle sidebar (Ctrl+B)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="9" y1="3" x2="9" y2="21"></line>
+          </svg>
+        </button>
         <div class="note-header-info">
+          <div id="currentNoteBreadcrumbs" class="note-breadcrumbs"></div>
           <h1 id="currentNoteTitle">Select a note</h1>
           <div id="currentNoteMeta" class="note-meta"></div>
         </div>
@@ -537,7 +1121,8 @@
     </div>
     <div id="content" class="content-container">
       <div class="empty-state">
-        <p>Select a note from the sidebar or search above.</p>
+        <p>Select a folder or note from the sidebar.</p>
+        <span class="empty-state-hint">Press / to search · Ctrl+B to toggle sidebar</span>
         <button class="btn-browse mobile-only" onclick="toggleSidebar(true)">Browse Notes</button>
       </div>
     </div>
@@ -546,16 +1131,85 @@
   <!-- Auth Modal -->
   <div id="authModal" style="display: none;">
     <div class="modal-box">
-      <h2>🔒 Vault Authentication</h2>
-      <p>Enter your Admin or Read-Only token to view notes. It will be stored in your browser's local storage.</p>
-      <input type="password" id="tokenInput" placeholder="Paste your token here...">
+      <h2 class="modal-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+        Vault Authentication
+      </h2>
+      <p>Enter your Admin or Read-Only token to view notes. Stored locally in your browser.</p>
+      <input type="password" id="tokenInput" placeholder="Paste your token here..." autocomplete="current-password">
       <button onclick="saveToken()">Connect Vault</button>
     </div>
   </div>
 
   <script>
+    const STORAGE_KEYS = {
+      token: 'obsidian_token',
+      expanded: 'obsidian_expanded_folders',
+      theme: 'obsidian_theme',
+      lastNote: 'obsidian_last_note',
+      sidebarCollapsed: 'obsidian_sidebar_collapsed'
+    };
+
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
     let allNotes = [];
+    let visibleNotes = [];
     let currentNote = null;
+    let isSearchActive = false;
+    let expandedFolders = loadExpandedFolders();
+    let allFolderPaths = [];
+
+    const ICONS = {
+      chevron: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>',
+      folder: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>',
+      folderOpen: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v1H2V6z"></path><path d="M2 10h20l-2 9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2l-2-9z"></path></svg>',
+      file: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>'
+    };
+
+    function loadExpandedFolders() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEYS.expanded);
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? new Set(parsed) : new Set();
+      } catch {
+        return new Set();
+      }
+    }
+
+    function saveExpandedFolders() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.expanded, JSON.stringify(Array.from(expandedFolders)));
+      } catch {}
+    }
+
+    function applyTheme(theme) {
+      const normalized = theme === 'light' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', normalized);
+      try {
+        localStorage.setItem(STORAGE_KEYS.theme, normalized);
+      } catch {}
+    }
+
+    function toggleTheme() {
+      const current = document.documentElement.getAttribute('data-theme') || 'dark';
+      applyTheme(current === 'dark' ? 'light' : 'dark');
+    }
+
+    function toggleDesktopSidebar(forceCollapsed) {
+      const sidebar = document.getElementById('sidebar');
+      if (!sidebar) return;
+      const collapsed = forceCollapsed !== undefined
+        ? forceCollapsed
+        : !sidebar.classList.contains('desktop-collapsed');
+      sidebar.classList.toggle('desktop-collapsed', collapsed);
+      try {
+        localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, collapsed ? '1' : '0');
+      } catch {}
+    }
 
     function toggleSidebar(forceOpen) {
       const sidebar = document.getElementById('sidebar');
@@ -564,29 +1218,26 @@
       const isCurrentlyOpen = sidebar.classList.contains('open');
       const shouldOpen = forceOpen !== undefined ? forceOpen : !isCurrentlyOpen;
 
-      if (shouldOpen) {
-        sidebar.classList.add('open');
-        overlay.classList.add('visible');
-      } else {
-        sidebar.classList.remove('open');
-        overlay.classList.remove('visible');
-      }
+      sidebar.classList.toggle('open', shouldOpen);
+      overlay.classList.toggle('visible', shouldOpen);
     }
 
     function getToken() {
-      return localStorage.getItem('obsidian_token') || '';
+      return localStorage.getItem(STORAGE_KEYS.token) || '';
     }
 
     function showAuthModal() {
-      document.getElementById('tokenInput').value = getToken();
+      const input = document.getElementById('tokenInput');
+      input.value = getToken();
       document.getElementById('authModal').style.display = 'flex';
-      document.getElementById('tokenInput').focus();
+      input.focus();
+      input.select();
     }
 
     function saveToken() {
       const val = document.getElementById('tokenInput').value.trim();
       if (!val) return;
-      localStorage.setItem('obsidian_token', val);
+      localStorage.setItem(STORAGE_KEYS.token, val);
       document.getElementById('authModal').style.display = 'none';
       loadNotes();
     }
@@ -612,80 +1263,328 @@
       return res;
     }
 
+    function getAncestorFolderPaths(notePath) {
+      if (!notePath) return [];
+      const parts = notePath.split('/').filter(Boolean);
+      const ancestors = [];
+      for (let i = 0; i < parts.length - 1; i++) {
+        ancestors.push(parts.slice(0, i + 1).join('/'));
+      }
+      return ancestors;
+    }
+
+    function buildTree(notes) {
+      const root = { name: '', path: '', folders: new Map(), notes: [] };
+      const folderPaths = [];
+
+      for (const note of notes) {
+        const parts = (note.path || '').split('/').filter(Boolean);
+        let node = root;
+        for (let i = 0; i < parts.length - 1; i++) {
+          const folderName = parts[i];
+          const folderPath = parts.slice(0, i + 1).join('/');
+          if (!node.folders.has(folderName)) {
+            node.folders.set(folderName, {
+              name: folderName,
+              path: folderPath,
+              folders: new Map(),
+              notes: []
+            });
+            folderPaths.push(folderPath);
+          }
+          node = node.folders.get(folderName);
+        }
+        node.notes.push(note);
+      }
+
+      return { root, folderPaths };
+    }
+
+    function countNodeNotes(node) {
+      let total = node.notes.length;
+      for (const child of node.folders.values()) {
+        total += countNodeNotes(child);
+      }
+      return total;
+    }
+
+    function updateToggleAllButton() {
+      const btn = document.getElementById('toggleAllFoldersBtn');
+      const label = document.getElementById('toggleAllFoldersLabel');
+      if (!btn || !label) return;
+
+      if (allFolderPaths.length === 0) {
+        btn.style.visibility = 'hidden';
+        return;
+      }
+      btn.style.visibility = 'visible';
+
+      const anyExpanded = isSearchActive || allFolderPaths.some(p => expandedFolders.has(p));
+      label.textContent = anyExpanded ? 'Collapse all' : 'Expand all';
+    }
+
+    function toggleAllFolders() {
+      if (isSearchActive) {
+        clearSearch();
+        return;
+      }
+      const anyExpanded = allFolderPaths.some(p => expandedFolders.has(p));
+      if (anyExpanded) {
+        expandedFolders.clear();
+      } else {
+        allFolderPaths.forEach(p => expandedFolders.add(p));
+      }
+      saveExpandedFolders();
+      renderNoteList(visibleNotes);
+    }
+
+    function toggleFolder(folderPath) {
+      if (expandedFolders.has(folderPath)) {
+        expandedFolders.delete(folderPath);
+      } else {
+        expandedFolders.add(folderPath);
+      }
+      saveExpandedFolders();
+
+      const folderEl = document.querySelector(`.tree-folder[data-folder-path="${CSS.escape(folderPath)}"]`);
+      if (folderEl) {
+        const isExpanded = expandedFolders.has(folderPath);
+        folderEl.classList.toggle('expanded', isExpanded);
+        const row = folderEl.querySelector(':scope > .folder-row');
+        if (row) {
+          row.setAttribute('aria-expanded', String(isExpanded));
+          const iconEl = row.querySelector('.folder-icon');
+          if (iconEl) iconEl.innerHTML = isExpanded ? ICONS.folderOpen : ICONS.folder;
+        }
+      }
+      updateToggleAllButton();
+    }
+
+    function expandFolderPath(folderPath) {
+      const parts = folderPath.split('/').filter(Boolean);
+      for (let i = 0; i < parts.length; i++) {
+        expandedFolders.add(parts.slice(0, i + 1).join('/'));
+      }
+      saveExpandedFolders();
+      renderNoteList(visibleNotes);
+      if (window.innerWidth <= 768) {
+        toggleSidebar(true);
+      } else {
+        const sidebar = document.getElementById('sidebar');
+        if (sidebar && sidebar.classList.contains('desktop-collapsed')) {
+          toggleDesktopSidebar(false);
+        }
+      }
+    }
+
+    function createNoteElement(note) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'note-item';
+      btn.setAttribute('data-note-path', note.path);
+      btn.title = note.path;
+      if (currentNote && currentNote.path === note.path) {
+        btn.classList.add('active');
+      }
+
+      const icon = document.createElement('span');
+      icon.className = 'note-item-icon';
+      icon.innerHTML = ICONS.file;
+
+      const label = document.createElement('span');
+      label.className = 'note-item-label';
+      label.textContent = note.title;
+
+      btn.appendChild(icon);
+      btn.appendChild(label);
+      btn.onclick = () => openNote(note.path);
+      return btn;
+    }
+
+    function renderFolderNode(folderNode, activeAncestors) {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'tree-folder';
+      wrapper.setAttribute('data-folder-path', folderNode.path);
+
+      const isExpanded = isSearchActive || expandedFolders.has(folderNode.path);
+      if (isExpanded) wrapper.classList.add('expanded');
+      if (activeAncestors.has(folderNode.path)) wrapper.classList.add('has-active');
+
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'folder-row';
+      row.setAttribute('aria-expanded', String(isExpanded));
+      row.title = folderNode.path;
+
+      const chevron = document.createElement('span');
+      chevron.className = 'folder-chevron';
+      chevron.innerHTML = ICONS.chevron;
+
+      const icon = document.createElement('span');
+      icon.className = 'folder-icon';
+      icon.innerHTML = isExpanded ? ICONS.folderOpen : ICONS.folder;
+
+      const name = document.createElement('span');
+      name.className = 'folder-name';
+      name.textContent = folderNode.name;
+
+      const activeDot = document.createElement('span');
+      activeDot.className = 'folder-active-dot';
+      activeDot.title = 'Contains active note';
+
+      const count = document.createElement('span');
+      count.className = 'folder-count';
+      count.textContent = String(countNodeNotes(folderNode));
+
+      row.appendChild(chevron);
+      row.appendChild(icon);
+      row.appendChild(name);
+      row.appendChild(activeDot);
+      row.appendChild(count);
+      row.onclick = () => toggleFolder(folderNode.path);
+
+      const children = document.createElement('div');
+      children.className = 'folder-children';
+
+      const sortedSubfolders = Array.from(folderNode.folders.values())
+        .sort((a, b) => collator.compare(a.name, b.name));
+      for (const sub of sortedSubfolders) {
+        children.appendChild(renderFolderNode(sub, activeAncestors));
+      }
+
+      const sortedNotes = [...folderNode.notes]
+        .sort((a, b) => collator.compare(a.title, b.title));
+      for (const note of sortedNotes) {
+        children.appendChild(createNoteElement(note));
+      }
+
+      wrapper.appendChild(row);
+      wrapper.appendChild(children);
+      return wrapper;
+    }
+
+    function renderNoteList(notes) {
+      visibleNotes = notes;
+      const container = document.getElementById('noteList');
+      container.innerHTML = '';
+
+      if (notes.length === 0) {
+        container.innerHTML = '<div style="color:var(--text-muted);padding:14px 10px;font-size:0.82rem;">No notes found.</div>';
+        allFolderPaths = [];
+        document.getElementById('folderCount').textContent = '0 folders';
+        updateToggleAllButton();
+        return;
+      }
+
+      const { root, folderPaths } = buildTree(notes);
+      allFolderPaths = folderPaths;
+
+      const activeAncestors = new Set(getAncestorFolderPaths(currentNote ? currentNote.path : ''));
+      const fragment = document.createDocumentFragment();
+
+      const sortedTopFolders = Array.from(root.folders.values())
+        .sort((a, b) => collator.compare(a.name, b.name));
+
+      for (const folder of sortedTopFolders) {
+        fragment.appendChild(renderFolderNode(folder, activeAncestors));
+      }
+
+      if (sortedTopFolders.length > 0 && root.notes.length > 0) {
+        const divider = document.createElement('div');
+        divider.className = 'root-notes-divider';
+        fragment.appendChild(divider);
+      }
+
+      const sortedRootNotes = [...root.notes]
+        .sort((a, b) => collator.compare(a.title, b.title));
+      for (const note of sortedRootNotes) {
+        fragment.appendChild(createNoteElement(note));
+      }
+
+      container.appendChild(fragment);
+
+      const folderLabel = folderPaths.length === 1 ? '1 folder' : `${folderPaths.length} folders`;
+      document.getElementById('folderCount').textContent = folderLabel;
+      document.getElementById('noteCount').textContent =
+        isSearchActive
+          ? `${notes.length} of ${allNotes.length} notes`
+          : `${allNotes.length} ${allNotes.length === 1 ? 'note' : 'notes'}`;
+
+      updateToggleAllButton();
+    }
+
+    function updateActiveIndicators() {
+      const activePath = currentNote ? currentNote.path : '';
+      const activeAncestors = new Set(getAncestorFolderPaths(activePath));
+
+      document.querySelectorAll('.note-item').forEach(el => {
+        el.classList.toggle('active', el.getAttribute('data-note-path') === activePath);
+      });
+
+      document.querySelectorAll('.tree-folder').forEach(el => {
+        const fp = el.getAttribute('data-folder-path');
+        el.classList.toggle('has-active', activeAncestors.has(fp));
+      });
+    }
+
+    function renderBreadcrumbs(notePath) {
+      const container = document.getElementById('currentNoteBreadcrumbs');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const parts = (notePath || '').split('/').filter(Boolean);
+      const folderParts = parts.slice(0, -1);
+      if (folderParts.length === 0) return;
+
+      folderParts.forEach((segment, idx) => {
+        if (idx > 0) {
+          const sep = document.createElement('span');
+          sep.className = 'breadcrumb-sep';
+          sep.textContent = '/';
+          container.appendChild(sep);
+        }
+        const fullFolderPath = folderParts.slice(0, idx + 1).join('/');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'breadcrumb-btn';
+        btn.textContent = segment;
+        btn.title = `Reveal ${fullFolderPath} in sidebar`;
+        btn.onclick = () => expandFolderPath(fullFolderPath);
+        container.appendChild(btn);
+      });
+    }
+
     async function loadNotes() {
       try {
-        const res = await apiFetch('/api/notes?limit=100');
+        const res = await apiFetch('/api/notes?limit=1000');
         const data = await res.json();
         allNotes = data.notes || [];
-        renderNoteList(allNotes);
-        document.getElementById('noteCount').textContent = `${allNotes.length} notes`;
 
         const badge = document.getElementById('roleBadge');
         if (badge) {
           badge.style.display = 'inline-block';
           if (data.role === 'readonly') {
             badge.textContent = 'Read-Only';
-            badge.style.background = '#1e3a5f';
-            badge.style.color = '#93c5fd';
+            badge.className = 'role-badge';
           } else {
             badge.textContent = 'Admin';
-            badge.style.background = '#2e2646';
-            badge.style.color = '#c4b5fd';
+            badge.className = 'role-badge admin';
           }
         }
 
-        // Automatically open first note or previously selected
+        renderNoteList(allNotes);
+
         if (allNotes.length > 0 && !currentNote) {
-          openNote(allNotes[0].path);
+          const savedPath = localStorage.getItem(STORAGE_KEYS.lastNote);
+          const initial = allNotes.find(n => n.path === savedPath) || allNotes[0];
+          openNote(initial.path, { revealFolder: false });
         }
       } catch (e) {
         console.error('Failed to load notes', e);
       }
     }
 
-    function renderNoteList(notes) {
-      const container = document.getElementById('noteList');
-      container.innerHTML = '';
-
-      if (notes.length === 0) {
-        container.innerHTML = '<div style="color:var(--text-muted);padding:12px;font-size:0.85rem;">No notes found.</div>';
-        return;
-      }
-
-      // Group by folder
-      const groups = {};
-      notes.forEach(n => {
-        const parts = n.path.split('/');
-        const folder = parts.length > 1 ? parts[parts.length - 2] : 'General';
-        if (!groups[folder]) groups[folder] = [];
-        groups[folder].push(n);
-      });
-
-      Object.keys(groups).sort().forEach(folder => {
-        const groupDiv = document.createElement('div');
-        groupDiv.className = 'folder-group';
-
-        const title = document.createElement('div');
-        title.className = 'folder-title';
-        title.textContent = `📁 ${folder}`;
-        groupDiv.appendChild(title);
-
-        groups[folder].forEach(note => {
-          const item = document.createElement('div');
-          item.className = 'note-item';
-          if (currentNote && currentNote.path === note.path) {
-            item.classList.add('active');
-          }
-          item.textContent = note.title;
-          item.onclick = () => openNote(note.path);
-          groupDiv.appendChild(item);
-        });
-
-        container.appendChild(groupDiv);
-      });
-    }
-
-    async function openNote(notePath) {
+    async function openNote(notePath, options = {}) {
       if (window.innerWidth <= 768) {
         toggleSidebar(false);
       }
@@ -693,8 +1592,13 @@
         const res = await apiFetch(`/api/note?path=${encodeURIComponent(notePath)}`);
         const note = await res.json();
         currentNote = note;
+        try {
+          localStorage.setItem(STORAGE_KEYS.lastNote, note.path);
+        } catch {}
 
+        renderBreadcrumbs(note.path);
         document.getElementById('currentNoteTitle').textContent = note.title;
+
         const metaContainer = document.getElementById('currentNoteMeta');
         metaContainer.innerHTML = '';
 
@@ -707,9 +1611,12 @@
           });
         }
 
-        const dateSpan = document.createElement('span');
-        dateSpan.textContent = `Updated: ${new Date(note.modifiedAt).toLocaleDateString()}`;
-        metaContainer.appendChild(dateSpan);
+        if (note.modifiedAt) {
+          const dateSpan = document.createElement('span');
+          dateSpan.className = 'meta-date';
+          dateSpan.textContent = `Updated ${new Date(note.modifiedAt).toLocaleDateString()}`;
+          metaContainer.appendChild(dateSpan);
+        }
 
         // Convert Obsidian wiki-links [[Target]] into clickable HTML links safely using data attributes
         let markdown = note.content || '';
@@ -719,7 +1626,7 @@
           return `<a class="wiki-link" data-wiki-target="${safeTarget}">${displayText}</a>`;
         });
 
-        // Protect LaTeX math formulas from being mangled by marked (e.g. underscores converted to <em>)
+        // Protect LaTeX math formulas from being mangled by marked
         const mathPlaceholders = [];
         markdown = markdown.replace(/\$\$([\s\S]+?)\$\$/g, (match) => {
           const placeholder = `KATEXDISPLAYTOKEN${mathPlaceholders.length}ENDTOKEN`;
@@ -732,10 +1639,8 @@
           return placeholder;
         });
 
-        // Parse markdown with marked.js and sanitize with DOMPurify to prevent XSS
         let rawHtml = marked.parse(markdown);
 
-        // Restore math formulas untouched
         mathPlaceholders.forEach(({ placeholder, math }) => {
           rawHtml = rawHtml.replace(placeholder, () => math);
         });
@@ -743,10 +1648,10 @@
         const cleanHtml = typeof DOMPurify !== 'undefined'
           ? DOMPurify.sanitize(rawHtml, { ADD_ATTR: ['data-wiki-target'] })
           : rawHtml;
+
         const contentDiv = document.getElementById('content');
         contentDiv.innerHTML = cleanHtml;
 
-        // Bind wiki-link click handlers safely
         contentDiv.querySelectorAll('.wiki-link[data-wiki-target]').forEach((el) => {
           el.addEventListener('click', () => {
             const targetName = el.getAttribute('data-wiki-target');
@@ -754,24 +1659,27 @@
           });
         });
 
-        // Render code highlighting
         contentDiv.querySelectorAll('pre code').forEach((el) => {
           hljs.highlightElement(el);
         });
 
-        // Render math equations with KaTeX
-        renderMathInElement(contentDiv, {
-          delimiters: [
-            {left: '$$', right: '$$', display: true},
-            {left: '$', right: '$', display: false}
-          ],
-          throwOnError: false
-        });
+        if (typeof renderMathInElement === 'function') {
+          renderMathInElement(contentDiv, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '$', right: '$', display: false }
+            ],
+            throwOnError: false
+          });
+        }
 
-        // Update active class in sidebar
-        document.querySelectorAll('.note-item').forEach(el => {
-          el.classList.toggle('active', el.textContent === note.title);
-        });
+        if (options.revealFolder) {
+          getAncestorFolderPaths(note.path).forEach(p => expandedFolders.add(p));
+          saveExpandedFolders();
+          renderNoteList(visibleNotes);
+        } else {
+          updateActiveIndicators();
+        }
 
         contentDiv.scrollTop = 0;
       } catch (err) {
@@ -780,12 +1688,24 @@
     }
 
     function openNoteByName(name) {
-      const match = allNotes.find(n => n.title.toLowerCase() === name.toLowerCase() || n.path.toLowerCase().includes(name.toLowerCase()));
+      const lower = name.toLowerCase();
+      const match =
+        allNotes.find(n => n.title.toLowerCase() === lower) ||
+        allNotes.find(n => n.path.toLowerCase().includes(lower));
       if (match) {
-        openNote(match.path);
+        openNote(match.path, { revealFolder: true });
       } else {
-        openNote(name);
+        openNote(name, { revealFolder: true });
       }
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      const clearBtn = document.getElementById('searchClearBtn');
+      input.value = '';
+      clearBtn.classList.remove('visible');
+      isSearchActive = false;
+      renderNoteList(allNotes);
     }
 
     // Debounced search
@@ -793,29 +1713,72 @@
     document.getElementById('searchInput').addEventListener('input', (e) => {
       clearTimeout(searchTimer);
       const query = e.target.value.trim();
+      const clearBtn = document.getElementById('searchClearBtn');
+      clearBtn.classList.toggle('visible', query.length > 0);
+
       searchTimer = setTimeout(async () => {
         if (!query) {
+          isSearchActive = false;
           renderNoteList(allNotes);
           return;
         }
         try {
-          const res = await apiFetch(`/api/search?q=${encodeURIComponent(query)}`);
+          isSearchActive = true;
+          const res = await apiFetch(`/api/search?q=${encodeURIComponent(query)}&limit=50`);
           const data = await res.json();
-          const matchedPaths = (data.results || []).map(r => r.path);
-          const filtered = allNotes.filter(n => matchedPaths.includes(n.path));
+          const matchedPaths = new Set((data.results || []).map(r => r.path));
+          const filtered = allNotes.filter(n => matchedPaths.has(n.path));
           renderNoteList(filtered);
-        } catch (e) {
-          console.error(e);
+        } catch (err) {
+          console.error(err);
         }
-      }, 250);
+      }, 220);
     });
 
-    // Close sidebar on escape key
+    // Submit token on Enter
+    document.getElementById('tokenInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        saveToken();
+      }
+    });
+
+    // Global keyboard shortcuts
     window.addEventListener('keydown', (e) => {
+      const target = e.target;
+      const isInput = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA');
+
       if (e.key === 'Escape') {
         toggleSidebar(false);
         const modal = document.getElementById('authModal');
-        if (modal) modal.style.display = 'none';
+        if (modal && modal.style.display !== 'none') {
+          modal.style.display = 'none';
+          return;
+        }
+        if (target && target.id === 'searchInput') {
+          clearSearch();
+          target.blur();
+        }
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        if (window.innerWidth <= 768) {
+          toggleSidebar();
+        } else {
+          toggleDesktopSidebar();
+        }
+      } else if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !isInput)) {
+        e.preventDefault();
+        const sidebar = document.getElementById('sidebar');
+        if (window.innerWidth <= 768) {
+          toggleSidebar(true);
+        } else if (sidebar && sidebar.classList.contains('desktop-collapsed')) {
+          toggleDesktopSidebar(false);
+        }
+        const input = document.getElementById('searchInput');
+        if (input) {
+          input.focus();
+          input.select();
+        }
       }
     });
 
@@ -831,6 +1794,13 @@
 
     // Start on page load
     window.addEventListener('DOMContentLoaded', () => {
+      const savedTheme = localStorage.getItem(STORAGE_KEYS.theme) || 'dark';
+      applyTheme(savedTheme);
+
+      if (window.innerWidth > 768 && localStorage.getItem(STORAGE_KEYS.sidebarCollapsed) === '1') {
+        toggleDesktopSidebar(true);
+      }
+
       if (!getToken()) {
         showAuthModal();
       } else {
