@@ -4,6 +4,7 @@ import { FileManager, ReadScopePolicy } from './vault/fileManager.js';
 import { SearchIndex } from './vault/searchIndex.js';
 import { VaultGraph } from './vault/graph.js';
 import { DailyNotesManager } from './vault/dailyNotes.js';
+import { observeMcpTool, vaultNotesIndexedGauge } from './metrics.js';
 
 export interface ServerDependencies {
   fileManager: FileManager;
@@ -23,6 +24,7 @@ export function createObsidianMcpServer(
 ): McpServer {
   const { fileManager, searchIndex, vaultGraph, dailyNotesManager } = deps;
   const isReadOnly = Boolean(options.readOnly);
+  const role: 'admin' | 'readonly' = isReadOnly ? 'readonly' : 'admin';
   const scope = isReadOnly ? options.scope : undefined;
 
   const server = new McpServer({
@@ -40,37 +42,38 @@ export function createObsidianMcpServer(
       folder: z.string().optional().describe('Limit search to a specific folder'),
       limit: z.number().optional().default(10).describe('Max results to return (default 10)'),
     },
-    async ({ query, tags, folder, limit }) => {
-      try {
-        const results = await searchIndex.search(query, { tags, folder, limit, scope });
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  count: results.length,
-                  results: results.map((r) => ({
-                    path: r.path,
-                    title: r.title,
-                    score: Math.round(r.score * 100) / 100,
-                    tags: r.tags,
-                    snippet: r.snippet,
-                  })),
-                },
-                null,
-                2
-              ),
-            },
-          ],
-        };
-      } catch (err: any) {
-        return {
-          content: [{ type: 'text', text: `Search error: ${err.message}` }],
-          isError: true,
-        };
-      }
-    }
+    async ({ query, tags, folder, limit }) =>
+      observeMcpTool('search_notes', role, async () => {
+        try {
+          const results = await searchIndex.search(query, { tags, folder, limit, scope });
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify(
+                  {
+                    count: results.length,
+                    results: results.map((r) => ({
+                      path: r.path,
+                      title: r.title,
+                      score: Math.round(r.score * 100) / 100,
+                      tags: r.tags,
+                      snippet: r.snippet,
+                    })),
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err: any) {
+          return {
+            content: [{ type: 'text' as const, text: `Search error: ${err.message}` }],
+            isError: true,
+          };
+        }
+      })
   );
 
   // 2. read_note
@@ -80,37 +83,38 @@ export function createObsidianMcpServer(
     {
       path: z.string().describe("Relative path or title of the note (e.g. 'Daily Notes/2026-10-20.md' or 'My Idea')"),
     },
-    async ({ path: notePath }) => {
-      try {
-        const note = await fileManager.readNote(notePath, scope);
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  path: note.path,
-                  title: note.title,
-                  tags: note.tags,
-                  frontmatter: note.frontmatter,
-                  modifiedAt: note.mtime.toISOString(),
-                  sizeBytes: note.size,
-                  content: note.content,
-                  rawMarkdown: note.rawContent,
-                },
-                null,
-                2
-              ),
-            },
-          ],
-        };
-      } catch (err: any) {
-        return {
-          content: [{ type: 'text', text: `Read error: ${err.message}` }],
-          isError: true,
-        };
-      }
-    }
+    async ({ path: notePath }) =>
+      observeMcpTool('read_note', role, async () => {
+        try {
+          const note = await fileManager.readNote(notePath, scope);
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify(
+                  {
+                    path: note.path,
+                    title: note.title,
+                    tags: note.tags,
+                    frontmatter: note.frontmatter,
+                    modifiedAt: note.mtime.toISOString(),
+                    sizeBytes: note.size,
+                    content: note.content,
+                    rawMarkdown: note.rawContent,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err: any) {
+          return {
+            content: [{ type: 'text' as const, text: `Read error: ${err.message}` }],
+            isError: true,
+          };
+        }
+      })
   );
 
   if (!isReadOnly) {
@@ -125,36 +129,40 @@ export function createObsidianMcpServer(
         frontmatter: z.record(z.string(), z.any()).optional().describe('Key-value pairs to store in YAML frontmatter'),
         overwrite: z.boolean().optional().default(false).describe('Overwrite existing note (creates safety backup in .trash)'),
       },
-      async ({ path: notePath, content, tags, frontmatter, overwrite }) => {
-        try {
-          const result = await fileManager.createNote(notePath, content, frontmatter, tags, overwrite);
-          const createdNote = await fileManager.readNote(result.path);
-          searchIndex.addOrUpdateNote(createdNote);
+      async ({ path: notePath, content, tags, frontmatter, overwrite }) =>
+        observeMcpTool('create_note', role, async () => {
+          try {
+            const result = await fileManager.createNote(notePath, content, frontmatter, tags, overwrite);
+            const createdNote = await fileManager.readNote(result.path);
+            searchIndex.addOrUpdateNote(createdNote);
+            if (!result.backupPath) {
+              vaultNotesIndexedGauge.inc();
+            }
 
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(
-                  {
-                    status: 'created',
-                    path: result.path,
-                    backupPath: result.backupPath || null,
-                    wikiLink: `[[${result.path.replace(/\.md$/, '')}]]`,
-                  },
-                  null,
-                  2
-                ),
-              },
-            ],
-          };
-        } catch (err: any) {
-          return {
-            content: [{ type: 'text', text: `Create error: ${err.message}` }],
-            isError: true,
-          };
-        }
-      }
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: JSON.stringify(
+                    {
+                      status: 'created',
+                      path: result.path,
+                      backupPath: result.backupPath || null,
+                      wikiLink: `[[${result.path.replace(/\.md$/, '')}]]`,
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err: any) {
+            return {
+              content: [{ type: 'text' as const, text: `Create error: ${err.message}` }],
+              isError: true,
+            };
+          }
+        })
     );
 
     // 4. append_to_note
@@ -166,36 +174,37 @@ export function createObsidianMcpServer(
         content: z.string().describe('Text or markdown to append'),
         section: z.string().optional().describe("Optional heading name under which to append (e.g. 'Log' or '## Ideas')"),
       },
-      async ({ path: notePath, content, section }) => {
-        try {
-          const result = await fileManager.appendToNote(notePath, content, section);
-          const updated = await fileManager.readNote(result.path);
-          searchIndex.addOrUpdateNote(updated);
+      async ({ path: notePath, content, section }) =>
+        observeMcpTool('append_to_note', role, async () => {
+          try {
+            const result = await fileManager.appendToNote(notePath, content, section);
+            const updated = await fileManager.readNote(result.path);
+            searchIndex.addOrUpdateNote(updated);
 
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(
-                  {
-                    status: 'appended',
-                    path: result.path,
-                    section: section || 'end-of-file',
-                    backupPath: result.backupPath || null,
-                  },
-                  null,
-                  2
-                ),
-              },
-            ],
-          };
-        } catch (err: any) {
-          return {
-            content: [{ type: 'text', text: `Append error: ${err.message}` }],
-            isError: true,
-          };
-        }
-      }
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: JSON.stringify(
+                    {
+                      status: 'appended',
+                      path: result.path,
+                      section: section || 'end-of-file',
+                      backupPath: result.backupPath || null,
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err: any) {
+            return {
+              content: [{ type: 'text' as const, text: `Append error: ${err.message}` }],
+              isError: true,
+            };
+          }
+        })
     );
 
     // 5. patch_note
@@ -207,35 +216,36 @@ export function createObsidianMcpServer(
         target: z.string().describe('Exact text substring to be replaced'),
         replacement: z.string().describe('New replacement text'),
       },
-      async ({ path: notePath, target, replacement }) => {
-        try {
-          const result = await fileManager.patchNote(notePath, target, replacement);
-          const updated = await fileManager.readNote(result.path);
-          searchIndex.addOrUpdateNote(updated);
+      async ({ path: notePath, target, replacement }) =>
+        observeMcpTool('patch_note', role, async () => {
+          try {
+            const result = await fileManager.patchNote(notePath, target, replacement);
+            const updated = await fileManager.readNote(result.path);
+            searchIndex.addOrUpdateNote(updated);
 
-          return {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(
-                  {
-                    status: 'patched',
-                    path: result.path,
-                    backupPath: result.backupPath,
-                  },
-                  null,
-                  2
-                ),
-              },
-            ],
-          };
-        } catch (err: any) {
-          return {
-            content: [{ type: 'text', text: `Patch error: ${err.message}` }],
-            isError: true,
-          };
-        }
-      }
+            return {
+              content: [
+                {
+                  type: 'text' as const,
+                  text: JSON.stringify(
+                    {
+                      status: 'patched',
+                      path: result.path,
+                      backupPath: result.backupPath,
+                    },
+                    null,
+                    2
+                  ),
+                },
+              ],
+            };
+          } catch (err: any) {
+            return {
+              content: [{ type: 'text' as const, text: `Patch error: ${err.message}` }],
+              isError: true,
+            };
+          }
+        })
     );
   }
 
@@ -249,38 +259,39 @@ export function createObsidianMcpServer(
       recursive: z.boolean().optional().default(true).describe('Recurse into subdirectories (default true)'),
       limit: z.number().optional().default(50).describe('Max results (default 50)'),
     },
-    async ({ folder, tag, recursive, limit }) => {
-      try {
-        const singleTag = Array.isArray(tag) ? tag[0] : tag;
-        const notes = await fileManager.listNotes({ folder, tag: singleTag, recursive, limit, scope });
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  count: notes.length,
-                  notes: notes.map((n) => ({
-                    path: n.path,
-                    title: n.title,
-                    tags: n.tags,
-                    modifiedAt: n.mtime.toISOString(),
-                    sizeBytes: n.size,
-                  })),
-                },
-                null,
-                2
-              ),
-            },
-          ],
-        };
-      } catch (err: any) {
-        return {
-          content: [{ type: 'text', text: `List error: ${err.message}` }],
-          isError: true,
-        };
-      }
-    }
+    async ({ folder, tag, recursive, limit }) =>
+      observeMcpTool('list_notes', role, async () => {
+        try {
+          const singleTag = Array.isArray(tag) ? tag[0] : tag;
+          const notes = await fileManager.listNotes({ folder, tag: singleTag, recursive, limit, scope });
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify(
+                  {
+                    count: notes.length,
+                    notes: notes.map((n) => ({
+                      path: n.path,
+                      title: n.title,
+                      tags: n.tags,
+                      modifiedAt: n.mtime.toISOString(),
+                      sizeBytes: n.size,
+                    })),
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err: any) {
+          return {
+            content: [{ type: 'text' as const, text: `List error: ${err.message}` }],
+            isError: true,
+          };
+        }
+      })
   );
 
   // 7. get_daily_note
@@ -301,44 +312,45 @@ export function createObsidianMcpServer(
             : 'Create the daily note if missing (default true)'
         ),
     },
-    async ({ date, createIfMissing }) => {
-      try {
-        const allowCreate = isReadOnly ? false : createIfMissing;
-        const note = await dailyNotesManager.getDailyNote({
-          date,
-          createIfMissing: allowCreate,
-          scope,
-        });
-        if (!isReadOnly) {
-          searchIndex.addOrUpdateNote(note);
-        }
+    async ({ date, createIfMissing }) =>
+      observeMcpTool('get_daily_note', role, async () => {
+        try {
+          const allowCreate = isReadOnly ? false : createIfMissing;
+          const note = await dailyNotesManager.getDailyNote({
+            date,
+            createIfMissing: allowCreate,
+            scope,
+          });
+          if (!isReadOnly) {
+            searchIndex.addOrUpdateNote(note);
+          }
 
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(
-                {
-                  path: note.path,
-                  title: note.title,
-                  tags: note.tags,
-                  modifiedAt: note.mtime.toISOString(),
-                  content: note.content,
-                  rawMarkdown: note.rawContent,
-                },
-                null,
-                2
-              ),
-            },
-          ],
-        };
-      } catch (err: any) {
-        return {
-          content: [{ type: 'text', text: `Daily note error: ${err.message}` }],
-          isError: true,
-        };
-      }
-    }
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify(
+                  {
+                    path: note.path,
+                    title: note.title,
+                    tags: note.tags,
+                    modifiedAt: note.mtime.toISOString(),
+                    content: note.content,
+                    rawMarkdown: note.rawContent,
+                  },
+                  null,
+                  2
+                ),
+              },
+            ],
+          };
+        } catch (err: any) {
+          return {
+            content: [{ type: 'text' as const, text: `Daily note error: ${err.message}` }],
+            isError: true,
+          };
+        }
+      })
   );
 
   // 8. get_backlinks
@@ -348,24 +360,25 @@ export function createObsidianMcpServer(
     {
       path: z.string().describe('Relative path or title of the note'),
     },
-    async ({ path: notePath }) => {
-      try {
-        const backlinks = await vaultGraph.getBacklinks(notePath, scope);
-        return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify(backlinks, null, 2),
-            },
-          ],
-        };
-      } catch (err: any) {
-        return {
-          content: [{ type: 'text', text: `Backlinks error: ${err.message}` }],
-          isError: true,
-        };
-      }
-    }
+    async ({ path: notePath }) =>
+      observeMcpTool('get_backlinks', role, async () => {
+        try {
+          const backlinks = await vaultGraph.getBacklinks(notePath, scope);
+          return {
+            content: [
+              {
+                type: 'text' as const,
+                text: JSON.stringify(backlinks, null, 2),
+              },
+            ],
+          };
+        } catch (err: any) {
+          return {
+            content: [{ type: 'text' as const, text: `Backlinks error: ${err.message}` }],
+            isError: true,
+          };
+        }
+      })
   );
 
   return server;

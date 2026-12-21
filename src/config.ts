@@ -14,6 +14,9 @@ export interface Config {
   vaultPath: string;
   port: number;
   host: string;
+  metricsEnabled?: boolean;
+  metricsPort?: number;
+  metricsHost?: string;
   authToken?: string;
   readOnlyToken?: string;
   readOnlyFolders?: string[];
@@ -119,6 +122,12 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
 
   const port = overrides.port || Number(process.env.PORT) || 3000;
   const host = overrides.host || process.env.HOST || '0.0.0.0';
+  const metricsEnabled =
+    overrides.metricsEnabled ??
+    (process.env.METRICS_ENABLED ? process.env.METRICS_ENABLED !== 'false' : true);
+  const metricsPort =
+    overrides.metricsPort ?? (Number(process.env.METRICS_PORT) || 9464);
+  const metricsHost = overrides.metricsHost || process.env.METRICS_HOST || '0.0.0.0';
   const authToken = overrides.authToken || process.env.AUTH_TOKEN || undefined;
   const readOnlyToken =
     overrides.readOnlyToken || process.env.READ_ONLY_TOKEN || undefined;
@@ -171,6 +180,9 @@ export function loadConfig(overrides: Partial<Config> = {}): Config {
     vaultPath,
     port,
     host,
+    metricsEnabled,
+    metricsPort,
+    metricsHost,
     authToken,
     readOnlyToken,
     readOnlyFolders,

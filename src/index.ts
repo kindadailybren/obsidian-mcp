@@ -6,6 +6,8 @@ import { VaultGraph } from './vault/graph.js';
 import { DailyNotesManager } from './vault/dailyNotes.js';
 import { runStdioServer } from './transport/stdio.js';
 import { createHttpServer } from './transport/http.js';
+import { createMetricsApp, vaultNotesIndexedGauge } from './metrics.js';
+import type { Server } from 'node:http';
 
 async function main() {
   const config = loadConfig();
@@ -54,6 +56,18 @@ async function main() {
     await searchIndex.initialize(true);
     console.log('✅ Indexing complete and file watcher active.');
 
+    const refreshIndexedCount = async () => {
+      try {
+        const notes = await fileManager.listNotes({ recursive: true, limit: 100000 });
+        vaultNotesIndexedGauge.set(notes.length);
+      } catch {
+        // Non-fatal: keep previous gauge value
+      }
+    };
+    await refreshIndexedCount();
+    const noteCountTimer = setInterval(refreshIndexedCount, 60_000);
+    noteCountTimer.unref();
+
     const app = createHttpServer(config, deps);
     const server = app.listen(config.port, config.host, () => {
       console.log(`🚀 Server listening on http://${config.host}:${config.port}`);
@@ -61,12 +75,28 @@ async function main() {
       console.log(`📡 Legacy MCP SSE:       http://localhost:${config.port}/sse`);
       console.log(`💬 MCP Message Endpoint: http://localhost:${config.port}/messages`);
       console.log(`🩺 Health check:         http://localhost:${config.port}/health`);
+      const metricsPort = config.metricsPort ?? 9464;
+      const metricsHost = config.metricsHost ?? '0.0.0.0';
+      if (config.metricsEnabled !== false) {
+        console.log(`📊 Prometheus metrics:   http://${metricsHost}:${metricsPort}/metrics (internal)`);
+      }
       console.log('========================================================\n');
     });
 
+    let metricsServer: Server | undefined;
+    if (config.metricsEnabled !== false) {
+      const metricsApp = createMetricsApp();
+      metricsServer = metricsApp.listen(
+        config.metricsPort ?? 9464,
+        config.metricsHost ?? '0.0.0.0'
+      );
+    }
+
     const shutdown = async () => {
       console.log('\n🛑 Shutting down gracefully...');
+      clearInterval(noteCountTimer);
       await searchIndex.close();
+      metricsServer?.close();
       server.close(() => {
         console.log('Server closed.');
         process.exit(0);

@@ -10,6 +10,11 @@ import { Config } from '../config.js';
 import { createObsidianMcpServer, ServerDependencies, McpServerOptions } from '../server.js';
 import { registerOAuthRoutes, resolveTokenRole, AccessRole } from '../auth/oauth.js';
 import { ReadScopePolicy } from '../vault/fileManager.js';
+import {
+  httpMetricsMiddleware,
+  authFailuresTotal,
+  activeSessionsGauge,
+} from '../metrics.js';
 
 export function createHttpServer(config: Config, deps: ServerDependencies) {
   const app = express();
@@ -22,6 +27,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
     { transport: StreamableHTTPServerTransport; role: AccessRole; token: string }
   >();
 
+  app.use(httpMetricsMiddleware);
   app.use(cors());
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -87,6 +93,9 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
 
     const resolved = resolveTokenRole(providedToken, config);
     if (!resolved) {
+      authFailuresTotal.inc({
+        reason: providedToken ? 'invalid_token' : 'missing_token',
+      });
       const host = req.get('x-forwarded-host') || req.get('host') || 'notes.breindel.me';
       const proto = req.get('x-forwarded-proto') || (req.secure ? 'https' : 'http');
       const baseUrl = host.includes('notes.breindel.me') ? 'https://notes.breindel.me' : `${proto}://${host}`;
@@ -249,6 +258,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
       const entry = streamableTransports.get(sessionId)!;
       // Prevent privilege or scope escalation across tokens sharing a session ID
       if (entry.role !== role || (entry.token && entry.token !== token)) {
+        authFailuresTotal.inc({ reason: 'session_role_mismatch' });
         res.status(403).json({
           jsonrpc: '2.0',
           error: { code: -32001, message: 'Token role or scope does not match active session' },
@@ -263,6 +273,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
         sessionIdGenerator: () => randomUUID(),
         onsessioninitialized: (newSid) => {
           streamableTransports.set(newSid, { transport: transport!, role, token });
+          activeSessionsGauge.set({ transport: 'streamable_http' }, streamableTransports.size);
         },
       });
 
@@ -270,6 +281,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
         const sid = transport?.sessionId;
         if (sid) {
           streamableTransports.delete(sid);
+          activeSessionsGauge.set({ transport: 'streamable_http' }, streamableTransports.size);
         }
       };
 
@@ -328,16 +340,18 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
     const transport = new SSEServerTransport('/messages', res);
     const sessionId = transport.sessionId;
     sseTransports.set(sessionId, { transport, role, token });
+    activeSessionsGauge.set({ transport: 'sse' }, sseTransports.size);
 
     const mcpServer = createObsidianMcpServer(deps, getMcpOptionsForRole(role, readScope));
 
-    transport.onclose = () => {
-      sseTransports.delete(sessionId);
+    const cleanupSse = () => {
+      if (sseTransports.delete(sessionId)) {
+        activeSessionsGauge.set({ transport: 'sse' }, sseTransports.size);
+      }
     };
 
-    req.on('close', () => {
-      sseTransports.delete(sessionId);
-    });
+    transport.onclose = cleanupSse;
+    req.on('close', cleanupSse);
 
     await mcpServer.connect(transport);
   });
@@ -358,6 +372,7 @@ export function createHttpServer(config: Config, deps: ServerDependencies) {
     const role: AccessRole = res.locals.authRole || 'admin';
     const token: string = res.locals.authToken || '';
     if (entry.role !== role || (entry.token && entry.token !== token)) {
+      authFailuresTotal.inc({ reason: 'session_role_mismatch' });
       res.status(403).send('Token role or scope mismatch for session');
       return;
     }
