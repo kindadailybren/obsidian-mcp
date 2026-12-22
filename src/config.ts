@@ -69,6 +69,143 @@ function buildReadScope(folders: unknown, tags: unknown): ReadScopePolicy | unde
   return scope;
 }
 
+/**
+ * Fallback parser for READ_ONLY_TOKENS when container managers (e.g. CasaOS)
+ * strip double quotes from JSON environment variables, turning:
+ *   [{"token":"saa-study","folders":["DevOps"]}]
+ * into:
+ *   [{token:saa-study,folders:[DevOps]}]
+ */
+function parseRelaxedJson(input: string): unknown {
+  let i = 0;
+  const len = input.length;
+
+  const skipWs = () => {
+    while (i < len && /\s/.test(input[i])) i++;
+  };
+
+  const parseQuotedString = (quote: '"' | "'"): string => {
+    i++; // consume opening quote
+    let out = '';
+    while (i < len) {
+      const ch = input[i++];
+      if (ch === '\\') {
+        if (i >= len) throw new SyntaxError('Unterminated escape sequence');
+        const esc = input[i++];
+        if (esc === 'n') out += '\n';
+        else if (esc === 'r') out += '\r';
+        else if (esc === 't') out += '\t';
+        else out += esc;
+      } else if (ch === quote) {
+        return out;
+      } else {
+        out += ch;
+      }
+    }
+    throw new SyntaxError('Unterminated quoted string');
+  };
+
+  const parseBareString = (stopChars: string): string => {
+    const start = i;
+    while (i < len && !stopChars.includes(input[i])) {
+      i++;
+    }
+    return input.slice(start, i).trim();
+  };
+
+  const parseArray = (): unknown[] => {
+    i++; // consume '['
+    const arr: unknown[] = [];
+    skipWs();
+    if (i < len && input[i] === ']') {
+      i++;
+      return arr;
+    }
+    while (i < len) {
+      skipWs();
+      if (i < len && input[i] === ']') {
+        i++;
+        return arr;
+      }
+      arr.push(parseValue(',]'));
+      skipWs();
+      if (i < len && input[i] === ',') {
+        i++;
+        continue;
+      }
+      if (i < len && input[i] === ']') {
+        i++;
+        return arr;
+      }
+      throw new SyntaxError(`Expected ',' or ']' at position ${i}`);
+    }
+    throw new SyntaxError('Unterminated array');
+  };
+
+  const parseObject = (): Record<string, unknown> => {
+    i++; // consume '{'
+    const obj: Record<string, unknown> = {};
+    skipWs();
+    if (i < len && input[i] === '}') {
+      i++;
+      return obj;
+    }
+    while (i < len) {
+      skipWs();
+      if (i < len && input[i] === '}') {
+        i++;
+        return obj;
+      }
+      let key: string;
+      if (input[i] === '"' || input[i] === "'") {
+        key = parseQuotedString(input[i] as '"' | "'");
+      } else {
+        key = parseBareString(':},');
+      }
+      if (!key) {
+        throw new SyntaxError(`Expected object key at position ${i}`);
+      }
+      skipWs();
+      if (i >= len || input[i] !== ':') {
+        throw new SyntaxError(`Expected ':' after key '${key}' at position ${i}`);
+      }
+      i++; // consume ':'
+      skipWs();
+      obj[key] = parseValue(',}');
+      skipWs();
+      if (i < len && input[i] === ',') {
+        i++;
+        continue;
+      }
+      if (i < len && input[i] === '}') {
+        i++;
+        return obj;
+      }
+      throw new SyntaxError(`Expected ',' or '}' at position ${i}`);
+    }
+    throw new SyntaxError('Unterminated object');
+  };
+
+  const parseValue = (stopChars: string): unknown => {
+    skipWs();
+    if (i >= len) throw new SyntaxError('Unexpected end of input');
+    const ch = input[i];
+    if (ch === '{') return parseObject();
+    if (ch === '[') return parseArray();
+    if (ch === '"' || ch === "'") return parseQuotedString(ch);
+    const raw = parseBareString(stopChars);
+    if (!raw) throw new SyntaxError(`Expected value at position ${i}`);
+    return raw;
+  };
+
+  const result = parseValue('');
+  skipWs();
+  if (i !== len) {
+    throw new SyntaxError(`Unexpected trailing character '${input[i]}' at position ${i}`);
+  }
+  return result;
+}
+
 function parseReadOnlyTokensEnv(val: unknown): ReadOnlyTokenEntry[] {
   if (!val) return [];
   let parsed: unknown = val;
@@ -78,8 +215,16 @@ function parseReadOnlyTokensEnv(val: unknown): ReadOnlyTokenEntry[] {
     try {
       parsed = JSON.parse(trimmed);
     } catch (err: any) {
-      console.error('[config] Failed to parse READ_ONLY_TOKENS JSON:', err?.message || err);
-      return [];
+      try {
+        const relaxed = parseRelaxedJson(trimmed);
+        if (!relaxed || typeof relaxed !== 'object') {
+          throw err;
+        }
+        parsed = relaxed;
+      } catch {
+        console.error('[config] Failed to parse READ_ONLY_TOKENS JSON:', err?.message || err);
+        return [];
+      }
     }
   }
 
